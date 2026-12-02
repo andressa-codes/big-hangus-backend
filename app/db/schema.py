@@ -1,8 +1,22 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, MetaData, Numeric, String, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    MetaData,
+    Numeric,
+    String,
+    create_engine,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
 from app.core.config import config
 
@@ -56,3 +70,44 @@ class Ingrediente(Base):
     )
     unidade_medida: Mapped[str] = mapped_column(String(10), nullable=False)
     quantidade_minima: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
+
+
+class Produto(Base):
+    __tablename__ = "produtos"
+    __table_args__ = (
+        CheckConstraint("preco >= 0", name="preco"),
+        CheckConstraint("status IN ('ativo', 'inativo')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+    descricao: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    preco: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    categoria: Mapped[str] = mapped_column(String(50), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="ativo")
+
+    itens_receita: Mapped[list["ItemReceita"]] = relationship(
+        back_populates="produto",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class ItemReceita(Base):
+    __tablename__ = "itens_receita"
+    __table_args__ = (
+        CheckConstraint("quantidade > 0", name="quantidade"),
+    )
+
+    produto_id: Mapped[int] = mapped_column(
+        ForeignKey("produtos.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    ingrediente_id: Mapped[int] = mapped_column(
+        ForeignKey("ingredientes.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    quantidade: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
+
+    produto: Mapped["Produto"] = relationship(back_populates="itens_receita")
+    ingrediente: Mapped["Ingrediente"] = relationship()
